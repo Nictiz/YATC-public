@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- == Provenance: YATC-internal/hl7-2-ada/env/mp/hl7_2_ada_mp_include.xsl == -->
-<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-10-14T11:01:00.28+02:00 == -->
+<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-23T15:38:51.03+01:00 == -->
 <xsl:stylesheet exclude-result-prefixes="#all"
                 version="2.0"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -576,33 +576,40 @@
          <xsl:comment>mp9-doseerinstructie-from-mp612-freq</xsl:comment>
       </xsl:if>
       <xsl:for-each select="$current-hl7-mar">
-         <doseerinstructie>
-            <!-- volgnummer niet opnemen, is altijd 1 voor deze conversie -->
-            <!-- dosering, in 6.12 kan er maar één zijn per mar dus per doseerinstructie -->
-            <!-- in MP 9 mag dosering weer herhalen binnen een doseerinstructie, maar dit kan niet met 6.12 -->
-            <dosering>
-               <!-- keerdosis -->
-               <xsl:call-template name="mp9-keerdosis">
-                  <xsl:with-param name="hl7-doseQuantity"
-                                  select="hl7:doseQuantity"/>
-               </xsl:call-template>
-               <toedieningsschema>
-                  <xsl:call-template name="mp9-vaste-frequentie-from-mp-612">
-                     <xsl:with-param name="current-hl7-pivl"
-                                     select="$hl7-pivl"/>
+         <!-- MP-2282, do not output without contents -->
+         <xsl:variable name="varDoseerinstructie"
+                       as="element(doseerinstructie)">
+            <doseerinstructie>
+               <!-- volgnummer niet opnemen, is altijd 1 voor deze conversie -->
+               <!-- dosering, in 6.12 kan er maar één zijn per mar dus per doseerinstructie -->
+               <!-- in MP 9 mag dosering weer herhalen binnen een doseerinstructie, maar dit kan niet met 6.12 -->
+               <dosering>
+                  <!-- keerdosis -->
+                  <xsl:call-template name="mp9-keerdosis">
+                     <xsl:with-param name="hl7-doseQuantity"
+                                     select="hl7:doseQuantity"/>
                   </xsl:call-template>
-               </toedieningsschema>
-               <!-- zo nodig -->
-               <xsl:apply-templates select=".[hl7:precondition/hl7:observationEventCriterion/hl7:code | hl7:maxDoseQuantity]"
-                                    mode="#current">
-                  <xsl:with-param name="max-dose"
-                                  select="hl7:maxDoseQuantity"/>
-                  <xsl:with-param name="zonodig-code"
-                                  select="hl7:precondition/hl7:observationEventCriterion/hl7:code"/>
-               </xsl:apply-templates>
-               <!-- toedieningssnelheid en toedieningsduur niet ondersteund in 6.12-->
-            </dosering>
-         </doseerinstructie>
+                  <toedieningsschema>
+                     <xsl:call-template name="mp9-vaste-frequentie-from-mp-612">
+                        <xsl:with-param name="current-hl7-pivl"
+                                        select="$hl7-pivl"/>
+                     </xsl:call-template>
+                  </toedieningsschema>
+                  <!-- zo nodig -->
+                  <xsl:apply-templates select=".[hl7:precondition/hl7:observationEventCriterion/hl7:code | hl7:maxDoseQuantity]"
+                                       mode="#current">
+                     <xsl:with-param name="max-dose"
+                                     select="hl7:maxDoseQuantity"/>
+                     <xsl:with-param name="zonodig-code"
+                                     select="hl7:precondition/hl7:observationEventCriterion/hl7:code"/>
+                  </xsl:apply-templates>
+                  <!-- toedieningssnelheid en toedieningsduur niet ondersteund in 6.12-->
+               </dosering>
+            </doseerinstructie>
+         </xsl:variable>
+         <xsl:if test="$varDoseerinstructie//(@* | text())">
+            <xsl:sequence select="$varDoseerinstructie"/>
+         </xsl:if>
       </xsl:for-each>
    </xsl:template>
    <xd:doc>
@@ -622,212 +629,255 @@
       <xsl:if test="$logLevel = $logDEBUG">
          <xsl:comment>mp9-gebruiksinstructie-from-mp612</xsl:comment>
       </xsl:if>
-      <gebruiksinstructie>
-         <!-- omschrijving -->
-         <xsl:variable name="omschrijving">
-            <!-- alleen unieke teksten: filter identieke teksten weg -->
-            <xsl:for-each select="distinct-values($mar-sorted/hl7:text/text())">
-               <xsl:if test="position() &gt; 1">; </xsl:if>
-               <xsl:value-of select="."/>
-            </xsl:for-each>
-         </xsl:variable>
-         <omschrijving value="{$omschrijving}"/>
-         <!-- toedieningsweg -->
-         <toedieningsweg>
-            <xsl:choose>
-               <xsl:when test="$mar-sorted/hl7:routeCode">
-                  <xsl:call-template name="mp9-code-attribs">
-                     <!-- moeten allemaal dezelfde toedieningsweg hebben voor 1 verstrekking, we nemen de eerste -->
-                     <xsl:with-param name="current-hl7-code"
-                                     select="($mar-sorted/hl7:routeCode)[1]"/>
-                  </xsl:call-template>
-               </xsl:when>
-               <xsl:otherwise>
-                  <!-- Niet aanwezig in input 6.12 xml -->
-                  <xsl:attribute name="code"
-                                 select="'NI'"/>
-                  <xsl:attribute name="codeSystem"
-                                 select="$oidHL7NullFlavor"/>
-                  <xsl:attribute name="displayName"
-                                 select="'geen informatie'"/>
-               </xsl:otherwise>
-            </xsl:choose>
-         </toedieningsweg>
-         <!-- aanvullende_instructie -->
-         <!-- ontdubbelen met for-each-group, staat in 6.12 bij iedere MAR en in 9 op een hoger niveau -->
-         <xsl:for-each-group select="$mar-sorted/hl7:support2/hl7:medicationAdministrationInstruction/hl7:code[@code]"
-                             group-by="@code">
-            <xsl:for-each-group select="current-group()"
-                                group-by="@codeSystem">
-               <xsl:for-each select="current-group()[1]">
-                  <aanvullende_instructie>
-                     <xsl:call-template name="mp9-code-attribs">
-                        <xsl:with-param name="current-hl7-code"
-                                        select="."/>
-                     </xsl:call-template>
-                  </aanvullende_instructie>
+      <!-- MP-2282, do not output toedieningsweg when it is the only structured element in gebruiksinstructie -->
+      <xsl:variable name="varGebruiksinstructie"
+                    as="element(gebruiksinstructie)">
+         <gebruiksinstructie>
+            <!-- omschrijving -->
+            <xsl:variable name="omschrijving">
+               <!-- alleen unieke teksten: filter identieke teksten weg -->
+               <xsl:for-each select="distinct-values($mar-sorted/hl7:text/text())">
+                  <xsl:if test="position() &gt; 1">; </xsl:if>
+                  <xsl:value-of select="."/>
                </xsl:for-each>
-            </xsl:for-each-group>
-         </xsl:for-each-group>
-         <xsl:for-each-group select="$mar-sorted/hl7:support2/hl7:medicationAdministrationInstruction/hl7:code[@nullFlavor]"
-                             group-by="@nullFlavor">
-            <xsl:for-each-group select="current-group()"
-                                group-by="hl7:originalText">
-               <xsl:for-each select="current-group()[1]">
-                  <aanvullende_instructie>
-                     <xsl:call-template name="mp9-code-attribs">
-                        <xsl:with-param name="current-hl7-code"
-                                        select="."/>
-                     </xsl:call-template>
-                  </aanvullende_instructie>
-               </xsl:for-each>
-            </xsl:for-each-group>
-         </xsl:for-each-group>
-         <!-- ondersteun alleen de meest voorkomende schema's, zie 
-         https://informatiestandaarden.nictiz.nl/wiki/7phcy:V6.12.7_HL7v3-domeinspecificatie_Pharmacy#medicationAdministrationRequest.effectiveTime -->
-         <!-- DUS NIET: op- en afbouwschema's, dat moeten geankerde intervallen zijn in meerdere mar's - (nog) niet ondersteund -->
-         <xsl:variable name="hl7-pivl"
-                       select="$mar-sorted//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
-         <xsl:variable name="hl7-ivl"
-                       select="$mar-sorted//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'IVL_TS']"/>
-         <xsl:variable name="parallel"
-                       as="xs:boolean">
-            <!-- are all encountered mar's parallel, i.e. no opbouw/afbouw schedule -->
-            <xsl:choose>
-               <xsl:when test="not($hl7-ivl/hl7:low/@value)">
-                  <xsl:value-of select="true()"/>
-               </xsl:when>
-               <xsl:when test="count(distinct-values($hl7-ivl/hl7:low/@value)) = 1">
-                  <xsl:value-of select="true()"/>
-               </xsl:when>
-               <xsl:otherwise>
-                  <xsl:value-of select="false()"/>
-               </xsl:otherwise>
-            </xsl:choose>
-         </xsl:variable>
-         <xsl:choose>
-            <!-- eenmalig gebruik, in 1 mar met 1 eenmalige effectiveTime -->
-            <xsl:when test="count($effectiveTimes-eenmalig[@value]) = 1 and count($mar-sorted) = 1">
-               <!--<xsl:apply-templates select="hl7:product" mode="#current">
-                        <xsl:with-param name="current-hl7-mar" select="$mar-sorted"/>                        
-                    </xsl:apply-templates>-->
-               <xsl:call-template name="mp9-doseerinstructie-from-mp612-eenmalig">
-                  <xsl:with-param name="current-hl7-mar"
-                                  select="$mar-sorted"/>
-               </xsl:call-template>
-            </xsl:when>
-            <!-- frequentie, in 1 mar in 1 PIVL_TS (zonder phase) -->
-            <xsl:when test="count($mar-sorted) = 1 and not($hl7-pivl[hl7:phase]) and (count($hl7-pivl[not(hl7:phase)]) = 1 or not($hl7-pivl))">
-               <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
-                  <xsl:with-param name="hl7-pivl"
-                                  select="$hl7-pivl"/>
-                  <xsl:with-param name="current-hl7-mar"
-                                  select="$mar-sorted"/>
-               </xsl:call-template>
-            </xsl:when>
-            <!-- variabele frequentie in effectiveTime of comp, 2 mars, 1 vast, 1 zo nodig, parallel -->
-            <!-- fix for MP-176 : extra check on only one precondition in one of the MAR's -->
-            <xsl:when test="                         $parallel and count($mar-sorted) = 2                         and count($mar-sorted/hl7:precondition) = 1                         and count($mar-sorted/hl7:precondition[hl7:observationEventCriterion/hl7:code[@code = $NHGZoNodigNumeriek and @codeSystem = $oidNHGTabel25BCodesNumeriek]]) = 1">
+            </xsl:variable>
+            <omschrijving value="{$omschrijving}"/>
+            <!-- toedieningsweg -->
+            <toedieningsweg>
                <xsl:choose>
-                  <xsl:when test="deep-equal($mar-sorted[1]/hl7:doseQuantity, $mar-sorted[2]/hl7:doseQuantity)">
-                     <!-- x à y maal per tijdseenheid een bepaalde keerdosis, bijv. 1 à 2 maal per dag 1 stuk -->
-                     <xsl:if test="$logLevel = $logDEBUG">
-                        <xsl:comment>variabele frequentie in effectiveTime of comp, 2 mars, 1 vast, 1 zo nodig, parallel, zelfde keerdosis</xsl:comment>
-                     </xsl:if>
-                     <!-- let's make a frequentie with a min/max -->
-                     <xsl:call-template name="mp9-doseerinstructie-from-mp612-var-freq">
-                        <xsl:with-param name="hl7-mar"
-                                        select="$mar-sorted"/>
+                  <xsl:when test="$mar-sorted/hl7:routeCode">
+                     <xsl:call-template name="mp9-code-attribs">
+                        <!-- moeten allemaal dezelfde toedieningsweg hebben voor 1 verstrekking, we nemen de eerste -->
+                        <xsl:with-param name="current-hl7-code"
+                                        select="($mar-sorted/hl7:routeCode)[1]"/>
                      </xsl:call-template>
                   </xsl:when>
                   <xsl:otherwise>
-                     <xsl:if test="$logLevel = $logDEBUG">
-                        <xsl:comment>variabele frequentie in effectiveTime of comp, 2 mars, 1 vast, 1 zo nodig, parallel, verschillende keerdosis</xsl:comment>
-                     </xsl:if>
-                     <xsl:for-each select="$mar-sorted">
-                        <xsl:variable name="hl7-pivl"
-                                      select=".//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
-                        <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
-                           <xsl:with-param name="current-hl7-mar"
-                                           select="."/>
-                           <xsl:with-param name="hl7-pivl"
-                                           select="$hl7-pivl"/>
-                        </xsl:call-template>
-                     </xsl:for-each>
+                     <!-- Niet aanwezig in input 6.12 xml -->
+                     <xsl:attribute name="code"
+                                    select="'NI'"/>
+                     <xsl:attribute name="codeSystem"
+                                    select="$oidHL7NullFlavor"/>
+                     <xsl:attribute name="displayName"
+                                    select="'geen informatie'"/>
                   </xsl:otherwise>
                </xsl:choose>
-            </xsl:when>
-            <!-- variabele frequentie in effectiveTime of comp, 2 mars, minimaal een precondition, parallel -->
-            <xsl:when test="count($mar-sorted) = 2 and count($mar-sorted[hl7:precondition]) gt 0 and $parallel">
-               <xsl:if test="$logLevel = $logDEBUG">
-                  <xsl:comment>variabele frequentie in effectiveTime of comp, 2 mars, minimaal een precondition (indien 1 is die anders dan de 1137, want anders eerder gematcht), parallel</xsl:comment>
-               </xsl:if>
-               <xsl:for-each select="$mar-sorted">
-                  <xsl:variable name="hl7-pivl"
-                                select=".//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
-                  <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
-                     <xsl:with-param name="current-hl7-mar"
-                                     select="."/>
-                     <xsl:with-param name="hl7-pivl"
-                                     select="$hl7-pivl"/>
-                  </xsl:call-template>
-               </xsl:for-each>
-            </xsl:when>
-            <!-- parallelle doseringen -->
-            <!-- MP-2139 we can only handle this with max 1 pivl per mar and no cyclisch schema -->
-            <xsl:when test="count($mar-sorted) gt 1 and $parallel and not($hl7-pivl[hl7:phase/hl7:width][hl7:period]) and not($mar-sorted[count(.//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']) gt 1])">
-               <xsl:if test="$logLevel = $logDEBUG">
-                  <xsl:comment>parallelle dosering, meer dan 1 mar, parallel, max 1 pivl per mar en geen cyclisch schema</xsl:comment>
-               </xsl:if>
-               <xsl:for-each select="$mar-sorted">
-                  <xsl:variable name="hl7-pivl"
-                                select=".//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
-                  <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
-                     <xsl:with-param name="current-hl7-mar"
-                                     select="."/>
-                     <xsl:with-param name="hl7-pivl"
-                                     select="$hl7-pivl"/>
-                  </xsl:call-template>
-               </xsl:for-each>
-            </xsl:when>
-            <!-- cyclisch schema (pil) in 1 mar -->
-            <xsl:when test="$hl7-pivl[hl7:phase/hl7:width][hl7:period] and count($mar-sorted) = 1">
-               <xsl:call-template name="mp9-doseerinstructie-from-mp612-cyclisch">
-                  <xsl:with-param name="current-hl7-mar"
-                                  select="$mar-sorted"/>
-                  <xsl:with-param name="hl7-pivl"
-                                  select="$hl7-pivl"/>
-               </xsl:call-template>
-            </xsl:when>
-            <!-- toedientijden - 1 mar, meerdere comps of 1 comp of 1 effectiveTime met tijd, frequentie moet overal hetzelfde zijn en in dagen -->
-            <xsl:when test="count($mar-sorted) = 1 and $hl7-pivl[hl7:phase/hl7:center] and count(distinct-values($hl7-pivl/hl7:period/@value)) = 1 and not($hl7-pivl[hl7:period/@unit != 'd'])">
-               <xsl:call-template name="mp9-doseerinstructie-from-mp612-tijden">
-                  <xsl:with-param name="current-hl7-mar"
-                                  select="$mar-sorted"/>
-                  <xsl:with-param name="hl7-pivl"
-                                  select="$hl7-pivl"/>
-               </xsl:call-template>
-            </xsl:when>
-            <xsl:otherwise>
-               <!-- de rest (nog) niet gestructureerd opleveren -->
-               <xsl:if test="$logLevel = $logDEBUG">
-                  <xsl:comment>Non-supported (complex) dosing scheduled encountered in 6.12. No structured output, please refer to textual description.</xsl:comment>
-               </xsl:if>
-               <!-- maar wel de maximale dosering, indien aanwezig in 1 MAR-->
-               <xsl:if test="count($mar-sorted) = 1 and $mar-sorted/hl7:maxDoseQuantity[.//@value]">
-                  <doseerinstructie>
-                     <dosering>
-                        <xsl:call-template name="mp9-zonodig">
-                           <!-- don't pass the zo_nodig code, only the max-dose here -->
-                           <xsl:with-param name="max-dose"
-                                           select="$mar-sorted/hl7:maxDoseQuantity"/>
+            </toedieningsweg>
+            <!-- aanvullende_instructie -->
+            <!-- ontdubbelen met for-each-group, staat in 6.12 bij iedere MAR en in 9 op een hoger niveau -->
+            <xsl:for-each-group select="$mar-sorted/hl7:support2/hl7:medicationAdministrationInstruction/hl7:code[@code]"
+                                group-by="@code">
+               <xsl:for-each-group select="current-group()"
+                                   group-by="@codeSystem">
+                  <xsl:for-each select="current-group()[1]">
+                     <aanvullende_instructie>
+                        <xsl:call-template name="mp9-code-attribs">
+                           <xsl:with-param name="current-hl7-code"
+                                           select="."/>
                         </xsl:call-template>
-                     </dosering>
-                  </doseerinstructie>
-               </xsl:if>
-            </xsl:otherwise>
-         </xsl:choose>
-      </gebruiksinstructie>
+                     </aanvullende_instructie>
+                  </xsl:for-each>
+               </xsl:for-each-group>
+            </xsl:for-each-group>
+            <xsl:for-each-group select="$mar-sorted/hl7:support2/hl7:medicationAdministrationInstruction/hl7:code[@nullFlavor]"
+                                group-by="@nullFlavor">
+               <xsl:for-each-group select="current-group()"
+                                   group-by="hl7:originalText">
+                  <xsl:for-each select="current-group()[1]">
+                     <aanvullende_instructie>
+                        <xsl:call-template name="mp9-code-attribs">
+                           <xsl:with-param name="current-hl7-code"
+                                           select="."/>
+                        </xsl:call-template>
+                     </aanvullende_instructie>
+                  </xsl:for-each>
+               </xsl:for-each-group>
+            </xsl:for-each-group>
+            <!-- ondersteun alleen de meest voorkomende schema's, zie 
+         https://informatiestandaarden.nictiz.nl/wiki/7phcy:V6.12.7_HL7v3-domeinspecificatie_Pharmacy#medicationAdministrationRequest.effectiveTime -->
+            <!-- DUS NIET: op- en afbouwschema's, dat moeten geankerde intervallen zijn in meerdere mar's - (nog) niet ondersteund -->
+            <xsl:variable name="hl7-pivl"
+                          select="$mar-sorted//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
+            <xsl:variable name="hl7-ivl"
+                          select="$mar-sorted//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'IVL_TS']"/>
+            <!-- MP-2282 apparantly some vendors put more than one IVL_TS in one MAR, this is not allowed, let's check so we go to the otherwise instead of outputting nonsens -->
+            <xsl:variable name="singleOrNoIVLperMAR"
+                          as="xs:boolean">
+               <xsl:choose>
+                  <xsl:when test="$mar-sorted[count(.//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'IVL_TS']) gt 1]">
+                     <xsl:value-of select="false()"/>
+                  </xsl:when>
+                  <xsl:otherwise>
+                     <xsl:value-of select="true()"/>
+                  </xsl:otherwise>
+               </xsl:choose>
+            </xsl:variable>
+            <xsl:if test="$logLevel = $logDEBUG and not($singleOrNoIVLperMAR)">
+               <xsl:comment>More than one IVL per medicationAdministrationRequest. This is not supported.</xsl:comment>
+            </xsl:if>
+            <xsl:variable name="parallel"
+                          as="xs:boolean">
+               <!-- are all encountered mar's parallel, i.e. no opbouw/afbouw schedule -->
+               <xsl:choose>
+                  <xsl:when test="not($hl7-ivl/hl7:low/@value)">
+                     <xsl:value-of select="true()"/>
+                  </xsl:when>
+                  <xsl:when test="count(distinct-values($hl7-ivl/hl7:low/@value)) = 1">
+                     <xsl:value-of select="true()"/>
+                  </xsl:when>
+                  <xsl:otherwise>
+                     <xsl:value-of select="false()"/>
+                  </xsl:otherwise>
+               </xsl:choose>
+            </xsl:variable>
+            <xsl:choose>
+               <!-- eenmalig gebruik, in 1 mar met 1 eenmalige effectiveTime -->
+               <xsl:when test="$singleOrNoIVLperMAR and count($effectiveTimes-eenmalig[@value]) = 1 and count($mar-sorted) = 1">
+                  <xsl:call-template name="mp9-doseerinstructie-from-mp612-eenmalig">
+                     <xsl:with-param name="current-hl7-mar"
+                                     select="$mar-sorted"/>
+                  </xsl:call-template>
+               </xsl:when>
+               <!-- frequentie, in 1 mar in 1 PIVL_TS (zonder phase) -->
+               <xsl:when test="$singleOrNoIVLperMAR and count($mar-sorted) = 1 and not($hl7-pivl[hl7:phase]) and (count($hl7-pivl[not(hl7:phase)]) = 1 or not($hl7-pivl))">
+                  <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
+                     <xsl:with-param name="hl7-pivl"
+                                     select="$hl7-pivl"/>
+                     <xsl:with-param name="current-hl7-mar"
+                                     select="$mar-sorted"/>
+                  </xsl:call-template>
+               </xsl:when>
+               <!-- variabele frequentie in effectiveTime of comp, 2 mars, 1 vast, 1 zo nodig, parallel -->
+               <!-- fix for MP-176 : extra check on only one precondition in one of the MAR's -->
+               <xsl:when test="                             $parallel and count($mar-sorted) = 2                             and count($mar-sorted/hl7:precondition) = 1                             and count($mar-sorted/hl7:precondition[hl7:observationEventCriterion/hl7:code[@code = $NHGZoNodigNumeriek and @codeSystem = $oidNHGTabel25BCodesNumeriek]]) = 1">
+                  <xsl:choose>
+                     <xsl:when test="deep-equal($mar-sorted[1]/hl7:doseQuantity, $mar-sorted[2]/hl7:doseQuantity)">
+                        <!-- x à y maal per tijdseenheid een bepaalde keerdosis, bijv. 1 à 2 maal per dag 1 stuk -->
+                        <xsl:if test="$logLevel = $logDEBUG">
+                           <xsl:comment>variabele frequentie in effectiveTime of comp, 2 mars, 1 vast, 1 zo nodig, parallel, zelfde keerdosis</xsl:comment>
+                        </xsl:if>
+                        <!-- let's make a frequentie with a min/max -->
+                        <xsl:call-template name="mp9-doseerinstructie-from-mp612-var-freq">
+                           <xsl:with-param name="hl7-mar"
+                                           select="$mar-sorted"/>
+                        </xsl:call-template>
+                     </xsl:when>
+                     <xsl:otherwise>
+                        <xsl:if test="$logLevel = $logDEBUG">
+                           <xsl:comment>variabele frequentie in effectiveTime of comp, 2 mars, 1 vast, 1 zo nodig, parallel, verschillende keerdosis</xsl:comment>
+                        </xsl:if>
+                        <xsl:for-each select="$mar-sorted">
+                           <xsl:variable name="hl7-pivl"
+                                         select=".//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
+                           <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
+                              <xsl:with-param name="current-hl7-mar"
+                                              select="."/>
+                              <xsl:with-param name="hl7-pivl"
+                                              select="$hl7-pivl"/>
+                           </xsl:call-template>
+                        </xsl:for-each>
+                     </xsl:otherwise>
+                  </xsl:choose>
+               </xsl:when>
+               <!-- variabele frequentie in effectiveTime of comp, 2 mars, minimaal een precondition, parallel -->
+               <xsl:when test="$singleOrNoIVLperMAR and count($mar-sorted) = 2 and count($mar-sorted[hl7:precondition]) gt 0 and $parallel">
+                  <xsl:if test="$logLevel = $logDEBUG">
+                     <xsl:comment>variabele frequentie in effectiveTime of comp, 2 mars, minimaal een precondition (indien 1 is die anders dan de 1137, want anders eerder gematcht), parallel</xsl:comment>
+                  </xsl:if>
+                  <xsl:for-each select="$mar-sorted">
+                     <xsl:variable name="hl7-pivl"
+                                   select=".//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
+                     <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
+                        <xsl:with-param name="current-hl7-mar"
+                                        select="."/>
+                        <xsl:with-param name="hl7-pivl"
+                                        select="$hl7-pivl"/>
+                     </xsl:call-template>
+                  </xsl:for-each>
+               </xsl:when>
+               <!-- parallelle doseringen -->
+               <!-- MP-2139 we can only handle this with max 1 pivl per mar and no cyclisch schema -->
+               <xsl:when test="$singleOrNoIVLperMAR and count($mar-sorted) gt 1 and $parallel and not($hl7-pivl[hl7:phase/hl7:width][hl7:period]) and not($mar-sorted[count(.//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']) gt 1])">
+                  <xsl:if test="$logLevel = $logDEBUG">
+                     <xsl:comment>parallelle dosering, meer dan 1 mar, parallel, max 1 pivl per mar en geen cyclisch schema</xsl:comment>
+                  </xsl:if>
+                  <xsl:for-each select="$mar-sorted">
+                     <xsl:variable name="hl7-pivl"
+                                   select=".//*[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'PIVL_TS']"/>
+                     <xsl:call-template name="mp9-doseerinstructie-from-mp612-freq">
+                        <xsl:with-param name="current-hl7-mar"
+                                        select="."/>
+                        <xsl:with-param name="hl7-pivl"
+                                        select="$hl7-pivl"/>
+                     </xsl:call-template>
+                  </xsl:for-each>
+               </xsl:when>
+               <!-- cyclisch schema (pil) in 1 mar -->
+               <xsl:when test="$singleOrNoIVLperMAR and $hl7-pivl[hl7:phase/hl7:width][hl7:period] and count($mar-sorted) = 1">
+                  <xsl:call-template name="mp9-doseerinstructie-from-mp612-cyclisch">
+                     <xsl:with-param name="current-hl7-mar"
+                                     select="$mar-sorted"/>
+                     <xsl:with-param name="hl7-pivl"
+                                     select="$hl7-pivl"/>
+                  </xsl:call-template>
+               </xsl:when>
+               <!-- toedientijden - 1 mar, meerdere comps of 1 comp of 1 effectiveTime met tijd, frequentie moet overal hetzelfde zijn en in dagen -->
+               <xsl:when test="$singleOrNoIVLperMAR and count($mar-sorted) = 1 and $hl7-pivl[hl7:phase/hl7:center] and count(distinct-values($hl7-pivl/hl7:period/@value)) = 1 and not($hl7-pivl[hl7:period/@unit != 'd'])">
+                  <xsl:call-template name="mp9-doseerinstructie-from-mp612-tijden">
+                     <xsl:with-param name="current-hl7-mar"
+                                     select="$mar-sorted"/>
+                     <xsl:with-param name="hl7-pivl"
+                                     select="$hl7-pivl"/>
+                  </xsl:call-template>
+               </xsl:when>
+               <xsl:otherwise>
+                  <!-- de rest (nog) niet gestructureerd opleveren -->
+                  <xsl:if test="$logLevel = $logDEBUG">
+                     <xsl:comment>Non-supported (complex) dosing scheduled encountered in 6.12. No structured output, please refer to textual description.</xsl:comment>
+                  </xsl:if>
+                  <!-- maar wel de maximale dosering, indien aanwezig in 1 MAR-->
+                  <xsl:if test="count($mar-sorted) = 1 and $mar-sorted/hl7:maxDoseQuantity[.//@value]">
+                     <doseerinstructie>
+                        <dosering>
+                           <xsl:call-template name="mp9-zonodig">
+                              <!-- don't pass the zo_nodig code, only the max-dose here -->
+                              <xsl:with-param name="max-dose"
+                                              select="$mar-sorted/hl7:maxDoseQuantity"/>
+                           </xsl:call-template>
+                        </dosering>
+                     </doseerinstructie>
+                  </xsl:if>
+               </xsl:otherwise>
+            </xsl:choose>
+         </gebruiksinstructie>
+      </xsl:variable>
+      <xsl:if test="count($varGebruiksinstructie/*) gt 0">
+         <gebruiksinstructie>
+            <xsl:choose>
+               <xsl:when test="count($varGebruiksinstructie/*[not(self::omschrijving)][not(self::toedieningsweg)]) gt 0">
+                  <xsl:sequence select="$varGebruiksinstructie/node()"/>
+               </xsl:when>
+               <xsl:otherwise>
+                  <!-- only output omschrijving and aanvullende instructie to make sure structured and unstructured information match -->
+                  <xsl:sequence select="$varGebruiksinstructie/(omschrijving | comment())"/>
+                  <xsl:if test="$varGebruiksinstructie/toedieningsweg[not(@codeSystem = $oidHL7NullFlavor)]">
+                     <xsl:comment>only toedieningsweg in structured info, this is left out as per MP-2282</xsl:comment>
+                  </xsl:if>
+                  <!-- output aanvullende instructie to make sure structured and unstructured information match -->
+                  <aanvullende_instructie>
+                     <xsl:attribute name="code"
+                                    select="'OTH'"/>
+                     <xsl:attribute name="codeSystem"
+                                    select="$oidHL7NullFlavor"/>
+                     <xsl:attribute name="displayName"
+                                    select="$hl7NullFlavorMap[@hl7NullFlavor = 'OTH']/@displayName"/>
+                     <xsl:attribute name="originalText"
+                                    select="$varGebruiksinstructie/omschrijving/@value"/>
+                  </aanvullende_instructie>
+               </xsl:otherwise>
+            </xsl:choose>
+         </gebruiksinstructie>
+      </xsl:if>
    </xsl:template>
    <xd:doc>
       <xd:desc>907</xd:desc>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- == Provenance: YATC-internal/hl7-2-ada/env/mp/9.3.0/6.12_2_beschikbaarstellen_medicatiegegevens/payload/6.12_2_beschikbaarstellen_medicatiegegevens_hl7_2_ada.xsl == -->
-<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-10-14T11:01:00.28+02:00 == -->
+<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-23T15:38:51.03+01:00 == -->
 <xsl:stylesheet exclude-result-prefixes="#all"
                 version="2.0"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -461,7 +461,7 @@
                         </xsl:call-template>
                      </xsl:when>
                      <!-- alle MAR's een low én een width bij meer dan 1 MAR -->
-                     <xsl:when test="$current-dispense-event[count(.//hl7:medicationAdministrationRequest) gt 1] and not($mar-sorted[not((.//hl7:effectiveTime | .//hl7:comp)[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'IVL_TS']/(hl7:low/@value and hl7:width[@unit = 'd']/@value))])">
+                     <xsl:when test="$current-dispense-event[count(.//hl7:medicationAdministrationRequest) gt 1] and not($mar-sorted[not((.//hl7:effectiveTime | .//hl7:comp)[replace(xs:string(@xsi:type), '(.*:)?(.+)', '$2') = 'IVL_TS'][hl7:low/@value][hl7:width[@unit = 'd']/@value])])">
                         <!-- alle mar's hebben een low en een width. einddatums uitrekenen -->
                         <xsl:variable name="einddatums"
                                       as="element()*">
@@ -488,9 +488,6 @@
                               <xsl:copy-of select="."/>
                            </xsl:for-each>
                         </xsl:variable>
-                        <!--<xsl:call-template name="mp9-gebruiksperiode-eind">
-                                    <xsl:with-param name="inputValue" select="nf:format2HL7Date(xs:string($einddatums-sorted[last()]), 'seconds')"/>
-                                </xsl:call-template>-->
                         <xsl:variable name="lastHl7Einddatum"
                                       select="nf:format2HL7Date(xs:string($einddatums-sorted[last()]), 'seconds')"/>
                         <gebruiksperiode_eind datatype="datetime"
@@ -499,6 +496,9 @@
                   </xsl:choose>
                </gebruiksperiode>
             </xsl:variable>
+            <xsl:if test="$logLevel = $logDEBUG">
+               <xsl:comment>gebruiksperiode</xsl:comment>
+            </xsl:if>
             <xsl:if test="$inhoudGebruiksperiode[@* | *]">
                <xsl:choose>
                   <xsl:when test="$inhoudGebruiksperiode[tijds_duur][gebruiksperiode_eind]">
@@ -545,6 +545,7 @@
                   </xsl:call-template>
                </geneesmiddel_bij_toedieningsafspraak>
             </xsl:for-each>
+            <!-- gebruiksinstructie -->
             <xsl:apply-templates select="$current-dispense-event/hl7:product"
                                  mode="MP92">
                <xsl:with-param name="effectiveTimes-eenmalig"
@@ -559,8 +560,6 @@
                     <toelichting value="toelichting bij TA"/>-->
             <!-- MP 6.1x heeft wel een relatie naar het voorschrift (medicatieafspraak + verstrekkingsverzoek) en die stoppen we in relatie_medicatieafspraak. 
                      MP-2124: met een prefix OID '1.3.6.1.4.1.58606.1.5.'-->
-            <xsl:variable name="MAprefixOid"
-                          select="'1.3.6.1.4.1.58606.1.5'"/>
             <xsl:variable name="MP9to612prefixOid"
                           select="'1.3.6.1.4.1.58606.1.3'"/>
             <xsl:variable name="prescriptionId"

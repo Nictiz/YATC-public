@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- == Provenance: YATC-internal/ada-2-hl7/env/mp/2_hl7_mp_include_612.xsl == -->
-<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-10-14T11:01:00.28+02:00 == -->
+<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-23T15:38:51.03+01:00 == -->
 <xsl:stylesheet exclude-result-prefixes="#all"
                 version="2.0"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -417,19 +417,27 @@ Gevonden is een x van "
                      </xsl:otherwise>
                   </xsl:choose>
                </xsl:variable>
-               <support2 typeCode="SPRT">
-                  <!-- Template :: Medication Administration Instruction -->
-                  <xsl:call-template name="template_2.16.840.1.113883.2.4.3.11.60.20.77.10.101_20130521000000">
-                     <xsl:with-param name="code"
-                                     select="$theCode"/>
-                     <xsl:with-param name="codeSystem"
-                                     select="$theCodeSystem"/>
-                     <xsl:with-param name="displayName"
-                                     select="./@displayName"/>
-                     <xsl:with-param name="strOriginalText"
-                                     select="$strOriginalText"/>
-                  </xsl:call-template>
-               </support2>
+               <!-- MP-2282 suppress the aanvullende instructie when it equals the gebruiksinstructie/omschrijving -->
+               <xsl:choose>
+                  <xsl:when test="$strOriginalText eq ../omschrijving/@value">
+                     <!-- no output -->
+                  </xsl:when>
+                  <xsl:otherwise>
+                     <support2 typeCode="SPRT">
+                        <!-- Template :: Medication Administration Instruction -->
+                        <xsl:call-template name="template_2.16.840.1.113883.2.4.3.11.60.20.77.10.101_20130521000000">
+                           <xsl:with-param name="code"
+                                           select="$theCode"/>
+                           <xsl:with-param name="codeSystem"
+                                           select="$theCodeSystem"/>
+                           <xsl:with-param name="displayName"
+                                           select="./@displayName"/>
+                           <xsl:with-param name="strOriginalText"
+                                           select="$strOriginalText"/>
+                        </xsl:call-template>
+                     </support2>
+                  </xsl:otherwise>
+               </xsl:choose>
             </xsl:for-each>
             <xsl:for-each select="$dosering/zo_nodig/criterium">
                <precondition>
@@ -768,23 +776,11 @@ Gevonden is een x van "
                         <xsl:variable name="mve"
                                       select="$currentGroup[self::medicatieverstrekking]"
                                       as="element(medicatieverstrekking)*"/>
-                        <xsl:choose>
-                           <xsl:when test="count($mve) gt 0">
-                              <xsl:for-each select="$mve">
-                                 <medicamenteuze_behandeling>
-                                    <xsl:copy-of select="medicamenteuze_behandeling_id"/>
-                                    <xsl:copy-of select="$ta[1]"/>
-                                    <xsl:copy-of select="."/>
-                                 </medicamenteuze_behandeling>
-                              </xsl:for-each>
-                           </xsl:when>
-                           <xsl:otherwise>
-                              <medicamenteuze_behandeling>
-                                 <xsl:copy-of select="$currentGroup[1]/medicamenteuze_behandeling_id"/>
-                                 <xsl:copy-of select="$ta[1]"/>
-                              </medicamenteuze_behandeling>
-                           </xsl:otherwise>
-                        </xsl:choose>
+                        <medicamenteuze_behandeling>
+                           <xsl:copy-of select="$currentGroup[1]/medicamenteuze_behandeling_id"/>
+                           <xsl:copy-of select="$ta"/>
+                           <xsl:copy-of select="$mve"/>
+                        </medicamenteuze_behandeling>
                      </xsl:for-each-group>
                   </xsl:when>
                   <!-- Old MP9 MHB-id structure: MBH is the wrapper around TA/MVE. -->
@@ -809,7 +805,7 @@ Gevonden is een x van "
                                  <xsl:for-each select="$mve">
                                     <medicamenteuze_behandeling>
                                        <xsl:copy-of select="$currentMbh/(identificatie | medicamenteuze_behandeling_id)"/>
-                                       <xsl:copy-of select="$ta[1]"/>
+                                       <xsl:copy-of select="$ta"/>
                                        <xsl:copy-of select="."/>
                                     </medicamenteuze_behandeling>
                                  </xsl:for-each>
@@ -817,7 +813,7 @@ Gevonden is een x van "
                               <xsl:otherwise>
                                  <medicamenteuze_behandeling>
                                     <xsl:copy-of select="$currentMbh/(identificatie | medicamenteuze_behandeling_id)"/>
-                                    <xsl:copy-of select="$ta[1]"/>
+                                    <xsl:copy-of select="$ta"/>
                                  </medicamenteuze_behandeling>
                               </xsl:otherwise>
                            </xsl:choose>
@@ -861,12 +857,24 @@ Gevonden is een x van "
          <!-- if needed we may need to separate based on identifier, really only possible when the TA/MVE were converted in the first place (thus when roundtripping with 6.12 -> ada -> 6.12) -->
          <xsl:variable name="tamveSeparatedByConvertedId"
                        as="element()*">
+            <xsl:variable name="separateByIdNeeded"
+                          as="xs:boolean?">
+               <xsl:for-each-group select="$tamveSeparatedByProduct/data/beschikbaarstellen_medicatiegegevens/*"
+                                   group-by="medicamenteuze_behandeling_id">
+                  <xsl:choose>
+                     <xsl:when test="count(current-group()) gt 1">
+                        <xsl:value-of select="true()"/>
+                     </xsl:when>
+                     <xsl:otherwise>
+                        <xsl:value-of select="false()"/>
+                     </xsl:otherwise>
+                  </xsl:choose>
+               </xsl:for-each-group>
+            </xsl:variable>
             <xsl:choose>
-               <xsl:when test="$tamveSeparatedByProduct/data/beschikbaarstellen_medicatiegegevens/medicamenteuze_behandeling[count(toedieningsafspraak) gt 1 or count(medicatieverstrekking) gt 1]">
+               <xsl:when test="$tamveSeparatedByProduct/data/beschikbaarstellen_medicatiegegevens/medicamenteuze_behandeling[count(toedieningsafspraak) gt 1 or count(medicatieverstrekking) gt 1] or                          $separateByIdNeeded = true()">
                   <!-- let's see if the ids are helpful -->
                   <xsl:for-each select="$tamveSeparatedByProduct/data/beschikbaarstellen_medicatiegegevens/medicamenteuze_behandeling">
-                     <xsl:variable name="currentMbh"
-                                   select="."/>
                      <!-- separate ta and mve bouwstenen by id -->
                      <xsl:call-template name="separateMbhOn612Id">
                         <xsl:with-param name="ta"
@@ -1573,7 +1581,19 @@ Gevonden is een x van "
                      <directTargetOf typeCode="DIR">
                         <prescription>
                            <xsl:for-each select="identificatie">
-                              <xsl:call-template name="makeIIid"/>
+                              <xsl:call-template name="makeIIid">
+                                 <xsl:with-param name="root">
+                                    <!-- In the MP9- world the 6.12 prescriptionId may have been prefixed, when we convert back to 6.12 we remove that prefix again -->
+                                    <xsl:choose>
+                                       <xsl:when test="starts-with(@root, concat($MAprefixOid, '.'))">
+                                          <xsl:value-of select="substring-after(@root, concat($MAprefixOid, '.'))"/>
+                                       </xsl:when>
+                                       <xsl:otherwise>
+                                          <xsl:value-of select="@root"/>
+                                       </xsl:otherwise>
+                                    </xsl:choose>
+                                 </xsl:with-param>
+                              </xsl:call-template>
                            </xsl:for-each>
                            <statusCode nullFlavor="UNK"/>
                         </prescription>
@@ -1832,7 +1852,7 @@ Gevonden is een x van "
             <xsl:with-param name="xsiType"
                             select="''"/>
             <xsl:with-param name="elemName">high</xsl:with-param>
-            <xsl:with-param name="precision">minute</xsl:with-param>
+            <!-- <xsl:with-param name="precision">minute</xsl:with-param> -->
          </xsl:call-template>
       </xsl:for-each>
    </xsl:template>

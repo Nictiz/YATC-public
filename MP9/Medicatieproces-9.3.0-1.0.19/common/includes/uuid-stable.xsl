@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- == Provenance: YATC-shared/xsl/util/uuid-stable.xsl == -->
-<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-10-14T11:01:00.28+02:00 == -->
+<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-23T15:38:51.03+01:00 == -->
 <xsl:stylesheet version="2.0"
                 exclude-result-prefixes="#all"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -74,14 +74,14 @@
    </xsl:function>
    <!-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -->
    <!-- copy of function in 2_fhir_fhir_include.xsl (R4 version) because the uuid-stable uses it and is also used outside of 2_fhir conversions -->
-   <!-- AWE, to be able to use stable uuids also for hl7_2_ada, add text() nodes to allow for non coded MedicationKind in HL7v3 -->
+   <!-- AWE, to be able to use stable uuids also for hl7_2_ada, add text() nodes to allow for non coded MedicationKind in HL7v3, also add @extension attributes which exist in HL7v3 (but not ada) -->
    <xsl:function name="nf:getGroupingKeyDefault"
                  as="xs:string?">
       <!-- If  holds a value, return the upper-cased combined string of @value/@root/@code/@codeSystem/@nullFlavor. Else return empty -->
       <xsl:param name="in"
                  as="element()?"/>
       <xsl:if test="$in">
-         <xsl:value-of select="upper-case(string-join(($in//@value, $in//@root, $in//@unit, $in//@code[not(../@codeSystem = $oidHL7NullFlavor)], $in//@codeSystem[not(. = $oidHL7NullFlavor)], $in//*[@codeSystem = $oidHL7NullFlavor][@code = 'OTH']/@originalText, $in//text())/normalize-space(), ''))"/>
+         <xsl:value-of select="upper-case(string-join(($in//@value, $in//@root, $in//@extension, $in//@unit, $in//@code[not(../@codeSystem = $oidHL7NullFlavor)], $in//@codeSystem[not(. = $oidHL7NullFlavor)], $in//*[@codeSystem = $oidHL7NullFlavor][@code = 'OTH']/@originalText, $in//text())/normalize-space(), ''))"/>
       </xsl:if>
    </xsl:function>
 </xsl:stylesheet>

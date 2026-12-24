@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- == Provenance: YATC-internal/hl7-2-ada/env/hl7/hl7_2_ada_hl7_include.xsl == -->
-<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-23T15:38:51.03+01:00 == -->
+<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-24T13:15:30.29+01:00 == -->
 <xsl:stylesheet exclude-result-prefixes="#all"
                 version="2.0"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -1826,7 +1826,7 @@
    </xsl:template>
    <xd:doc>
       <xd:desc>Returns an array of ADA elements based on an array of HL7v3 ST elements.</xd:desc>
-      <xd:param name="in">Optional. Array of elements to process. If empty array, then no output is created.</xd:param>
+      <xd:param name="in">Optional. Array of elements to process. If empty array, then no output is created unless nullIfMissing is present.</xd:param>
       <xd:param name="elemName">Required. Name of the ADA element to produce</xd:param>
       <xd:param name="datatype">Optional. If populated this is the value for the @datatype attribute on the output. No @datatype is created otherwise</xd:param>
       <xd:param name="nullIfMissing">Optional. If there is no element, and this has a value, create element anyway with given nullFlavor</xd:param>

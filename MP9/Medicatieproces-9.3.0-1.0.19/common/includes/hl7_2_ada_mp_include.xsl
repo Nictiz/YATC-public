@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- == Provenance: YATC-internal/hl7-2-ada/env/mp/hl7_2_ada_mp_include.xsl == -->
-<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-23T15:38:51.03+01:00 == -->
+<!-- == Distribution: MP9-Medicatieproces-9.3.0; 1.0.19; 2026-12-24T13:15:30.29+01:00 == -->
 <xsl:stylesheet exclude-result-prefixes="#all"
                 version="2.0"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -623,7 +623,7 @@
                  mode="#all">
       <xsl:param name="effectiveTimes-eenmalig"/>
       <xsl:param name="hl7-current-comp"
-                 select="."
+                 select=".."
                  as="element()?"/>
       <xsl:param name="mar-sorted"/>
       <xsl:if test="$logLevel = $logDEBUG">
@@ -634,14 +634,27 @@
                     as="element(gebruiksinstructie)">
          <gebruiksinstructie>
             <!-- omschrijving -->
-            <xsl:variable name="omschrijving">
-               <!-- alleen unieke teksten: filter identieke teksten weg -->
-               <xsl:for-each select="distinct-values($mar-sorted/hl7:text/text())">
-                  <xsl:if test="position() &gt; 1">; </xsl:if>
-                  <xsl:value-of select="."/>
-               </xsl:for-each>
+            <xsl:variable name="text612"
+                          as="element()?">
+               <xsl:variable name="omschrijving">
+                  <!-- alleen unieke teksten: filter identieke teksten weg -->
+                  <xsl:for-each select="distinct-values($mar-sorted/hl7:text/text())">
+                     <xsl:if test="position() &gt; 1">; </xsl:if>
+                     <xsl:value-of select="."/>
+                  </xsl:for-each>
+               </xsl:variable>
+               <xsl:if test="not(normalize-space($omschrijving) = '')">
+                  <text612>
+                     <xsl:value-of select="$omschrijving"/>
+                  </text612>
+               </xsl:if>
             </xsl:variable>
-            <omschrijving value="{$omschrijving}"/>
+            <xsl:call-template name="handleST">
+               <xsl:with-param name="elemName"
+                               select="'omschrijving'"/>
+               <xsl:with-param name="in"
+                               select="$text612"/>
+            </xsl:call-template>
             <!-- toedieningsweg -->
             <toedieningsweg>
                <xsl:choose>
@@ -714,6 +727,14 @@
             </xsl:variable>
             <xsl:if test="$logLevel = $logDEBUG and not($singleOrNoIVLperMAR)">
                <xsl:comment>More than one IVL per medicationAdministrationRequest. This is not supported.</xsl:comment>
+            </xsl:if>
+            <xsl:if test="not($singleOrNoIVLperMAR)">
+               <xsl:call-template name="util:logMessage">
+                  <xsl:with-param name="level"
+                                  select="$logERROR"/>
+                  <xsl:with-param name="msg"
+                                  select="concat('More than one IVL per medicationAdministrationRequest found in MedicationDispense with id/@extension: ''', $hl7-current-comp/hl7:id/@extension, '''. This is not supported.')"/>
+               </xsl:call-template>
             </xsl:if>
             <xsl:variable name="parallel"
                           as="xs:boolean">
@@ -860,20 +881,28 @@
                <xsl:otherwise>
                   <!-- only output omschrijving and aanvullende instructie to make sure structured and unstructured information match -->
                   <xsl:sequence select="$varGebruiksinstructie/(omschrijving | comment())"/>
-                  <xsl:if test="$varGebruiksinstructie/toedieningsweg[not(@codeSystem = $oidHL7NullFlavor)]">
-                     <xsl:comment>only toedieningsweg in structured info, this is left out as per MP-2282</xsl:comment>
+                  <xsl:if test="$logLevel = $logDEBUG and $varGebruiksinstructie/toedieningsweg[not(@codeSystem = $oidHL7NullFlavor)]">
+                     <xsl:comment>Only toedieningsweg in structured info, this is left out as per MP-2282</xsl:comment>
                   </xsl:if>
                   <!-- output aanvullende instructie to make sure structured and unstructured information match -->
-                  <aanvullende_instructie>
-                     <xsl:attribute name="code"
-                                    select="'OTH'"/>
-                     <xsl:attribute name="codeSystem"
-                                    select="$oidHL7NullFlavor"/>
-                     <xsl:attribute name="displayName"
-                                    select="$hl7NullFlavorMap[@hl7NullFlavor = 'OTH']/@displayName"/>
-                     <xsl:attribute name="originalText"
-                                    select="$varGebruiksinstructie/omschrijving/@value"/>
-                  </aanvullende_instructie>
+                  <!-- if omschrijving is absent then no aanvullende instructie -->
+                  <xsl:choose>
+                     <xsl:when test="not($varGebruiksinstructie/omschrijving) or $varGebruiksinstructie/omschrijving/@nullFlavor">
+                        <!-- do not add aanvullende_instructie -->
+                     </xsl:when>
+                     <xsl:otherwise>
+                        <aanvullende_instructie>
+                           <xsl:attribute name="code"
+                                          select="'OTH'"/>
+                           <xsl:attribute name="codeSystem"
+                                          select="$oidHL7NullFlavor"/>
+                           <xsl:attribute name="displayName"
+                                          select="$hl7NullFlavorMap[@hl7NullFlavor = 'OTH']/@displayName"/>
+                           <xsl:attribute name="originalText"
+                                          select="$varGebruiksinstructie/omschrijving/@value"/>
+                        </aanvullende_instructie>
+                     </xsl:otherwise>
+                  </xsl:choose>
                </xsl:otherwise>
             </xsl:choose>
          </gebruiksinstructie>
